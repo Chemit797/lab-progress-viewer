@@ -37,7 +37,7 @@ function table(head,body,empty){
  return '<div class="gridtable"><table><thead><tr>'+head.map(([s],i)=>cell(s,i,'th')).join('')+'</tr></thead><tbody>'+body.map(r=>'<tr>'+r.map((v,i)=>cell(v,i,'td')).join('')+'</tr>').join('')+'</tbody></table></div>'
 }
 const info=(r,label)=>action('detail',details.push(r)-1,label);
-const fieldMap={exp_id:'实验',sub_id:'提交',task_id:'任务',parent_exp_id:'直接父项',git_commit:'训练代码版本',git_dirty:'未提交改动',agent:'执行者',title:'标题',status:'状态',owner:'负责人',priority:'优先级',hypothesis:'研究假设',single_change:'单项改动',scope_files:'文件范围',claimed_at:'认领时间',outcome_summary:'研究结论',reopen_condition:'重开条件',cv_track_a_mean:'Track A',cv_track_a_std:'A 标准差',cv_track_b:'Track B',paired_win_rate_vs_parent:'配对胜率',branch:'来源分支',pr:'PR 编号',lane:'来源',record_sha:'记录版本',config_path:'实验配置',verdict:'结论',notes:'备注',public_lb:'公榜',selected_for_final:'已选中',exp_ids:'关联实验',related_exps:'相关实验',parent_sub:'上次提交',summary:'发现',for_agents:'后续建议',evidence:'依据',date:'日期',weights:'权重',author:'作者',submitted_by:'提交人',conflict:'冲突来源',pillar:'研究方向',file_sha256:'文件摘要',type:'类型'};
+const fieldMap={exp_id:'实验',sub_id:'提交',task_id:'任务',parent_exp_id:'直接父项',git_commit:'训练代码版本',git_dirty:'未提交改动',agent:'执行者',title:'标题',status:'状态',owner:'负责人',priority:'优先级',hypothesis:'研究假设',single_change:'单项改动',scope_files:'文件范围',claimed_at:'认领时间',outcome_summary:'研究结论',reopen_condition:'重开条件',cv_track_a_mean:'Track A',cv_track_a_std:'A 标准差',cv_track_b:'Track B',cv_track_b_std:'B 标准差',cv_track_b_worst:'B 最差组',track_b_groups:'各组分数',proxy_sha256:'分组版本',folds_sha256:'折划分版本',track_a_folds:'各折分数',paired_win_rate_vs_parent:'配对胜率',branch:'来源分支',pr:'PR 编号',lane:'来源',record_sha:'记录版本',config_path:'实验配置',verdict:'结论',notes:'备注',public_lb:'公榜',selected_for_final:'已选中',exp_ids:'关联实验',related_exps:'相关实验',parent_sub:'上次提交',summary:'发现',for_agents:'后续建议',evidence:'依据',date:'日期',weights:'权重',author:'作者',submitted_by:'提交人',conflict:'冲突来源',pillar:'研究方向',file_sha256:'文件摘要',type:'类型'};
 function modal(title,body){
  el('dt').textContent=title;el('db').innerHTML=body;
  if(!el('drawer').open)el('drawer').showModal();el('drawer').scrollTop=0
@@ -59,9 +59,18 @@ function taskTable(short){
  return table([['编号'],['任务','free'],['负责人'],['状态'],['来源'],...(!short?[['优先级'],['关联实验','numeric']]:[])],
  rows.map(t=>[info(t,t.task_id),h(t.title),h(t.owner||'—'),tag(t.status),lane(t),...(!short?[h(t.priority),String(data.experiments.filter(r=>r.task_id===t.task_id).length)]:[])]),'当前范围内没有任务。')
 }
-const key={a:'cv_track_a_mean',b:'cv_track_b',win:'paired_win_rate_vs_parent'};
+const key={a:'cv_track_a_mean',b:'cv_track_b',worst:'cv_track_b_worst',win:'paired_win_rate_vs_parent'};
 const value=(r,k)=>r.git_dirty===true||r.conflict||r.invalid||!num(r[key[k]])?null:+r[key[k]];
 function ranking(k){const sorted=data.experiments.map(r=>value(r,k)).filter(x=>x!==null).sort((a,b)=>b-a);return r=>{const i=sorted.indexOf(value(r,k));return i<0?'—':i+1}}
+function comparable(r,p,k){
+ const version=k==='b'?'proxy_sha256':'folds_sha256';
+ return !!p&&(!r[version]&&!p[version]||!!r[version]&&r[version]===p[version])
+}
+function allTied(r,p){
+ const scores=r.track_a_folds;
+ return comparable(r,p,'a')&&Array.isArray(scores)&&scores.length>0&&Array.isArray(p.track_a_folds)
+   &&scores.length===p.track_a_folds.length&&scores.every((s,i)=>Number.isFinite(s)&&s===p.track_a_folds[i])
+}
 function risks(r){
  if(r.conflict)return pill('需核对版本','bad');
  if(r.git_dirty===true||r.invalid)return pill('记录无效','bad');
@@ -69,8 +78,10 @@ function risks(r){
  let out=[];
  if(r.parent_exp_id&&!p)out.push(pill('父项待核','warn'));
  if(value(r,'a')===null||value(r,'b')===null)out.push(pill('待补分数','warn'));
- if(p&&['a','b'].every(k=>value(p,k)!==null&&value(r,k)!==null)&&value(r,'a')>value(p,'a')&&value(p,'b')-value(r,'b')>=Number(cfg.b_drop??0.02)-1e-10)out.push(pill('B 退步','bad'));
- if(value(r,'win')!==null&&value(r,'win')<Number(cfg.win_floor??0.5))out.push(pill('胜率偏低','warn'));
+ if(p&&['a','b'].some(k=>!comparable(r,p,k)&&value(p,k)!==null&&value(r,k)!==null))out.push(pill('验证版本不同','warn'));
+ if(p&&['a','b'].every(k=>comparable(r,p,k)&&value(p,k)!==null&&value(r,k)!==null)&&value(r,'a')>value(p,'a')&&value(p,'b')-value(r,'b')>=Number(cfg.b_drop??0.02)-1e-10)out.push(pill('B 退步','bad'));
+ if(allTied(r,p))out.push(pill(r.track_a_folds.length+' 折全平'));
+ else if((!p||comparable(r,p,'a'))&&value(r,'win')!==null&&value(r,'win')<Number(cfg.win_floor??0.5))out.push(pill('胜率偏低','warn'));
  return out.join(' ')||tag(r.verdict)
 }
 function rankTable(short=false){
@@ -79,8 +90,8 @@ function rankTable(short=false){
  rr.sort((x,y)=>{const X=value(x,axis),Y=value(y,axis);return X===null&&Y===null?0:X===null?1:Y===null?-1:(Y-X)*(!short&&asc?-1:1)||String(x.exp_id).localeCompare(String(y.exp_id))});
  const header=(k,label)=>short?label:action('sort',k,label+(order===k?(asc?' ↑':' ↓'):' ↕'),order===k?'sort':'');
  if(short)rr=rr.slice(0,5);
- return table([['A 名次','numeric'],['实验'],[header('a','Track A'),'numeric'],[header('b','Track B'),'numeric'],['B 名次','numeric'],['来源'],...(!short?[[header('win','胜率'),'numeric'],['父项'],['负责人'],['核查']]:[])],
- rr.map(r=>[a(r),info(r,r.exp_id),'<span class="mainval">'+fmt(value(r,'a'))+'</span>',fmt(value(r,'b')),b(r),lane(r),...(!short?[pct(value(r,'win')),h(r.parent_exp_id||'—'),h(r.owner),risks(r)]:[])]),'尚无可显示的实验记录。')
+ return table([['A 名次','numeric'],['实验'],[header('a','Track A'),'numeric'],[header('b','Track B'),'numeric'],['B 名次','numeric'],['来源'],...(!short?[[header('worst','B 最差组'),'numeric'],[header('win','胜率'),'numeric'],['父项'],['负责人'],['核查']]:[])],
+ rr.map(r=>[a(r),info(r,r.exp_id),'<span class="mainval">'+fmt(value(r,'a'))+'</span>',fmt(value(r,'b')),b(r),lane(r),...(!short?[fmt(value(r,'worst')),pct(value(r,'win')),h(r.parent_exp_id||'—'),h(r.owner),risks(r)]:[])]),'尚无可显示的实验记录。')
 }
 function subs(short){
  const r=data.submissions.filter(x=>short||matches(x)&&(!filter||filter==='chosen'&&x.selected_for_final===true||filter==='pending'&&!num(x.public_lb)));
@@ -148,7 +159,7 @@ function render(){
  else if(page==='validation'){
   s=section('验证协议与实施状态',checks())+section('风险检查',table([['实验'],['父项'],['A 变化','numeric'],['B 变化','numeric'],['配对胜率','numeric'],['核查']],data.experiments.map(r=>{
     const p=data.experiments.find(x=>x.exp_id===r.parent_exp_id);
-    function diff(k){if(!p||value(p,k)===null||value(r,k)===null)return '—';const d=value(r,k)-value(p,k);return '<span class="'+(d>0?'pos':d<0?'neg':'')+'">'+(d>0?'+':'')+fmt(d)+'</span>'}
+    function diff(k){if(!comparable(r,p,k)||value(p,k)===null||value(r,k)===null)return '—';const d=value(r,k)-value(p,k);return '<span class="'+(d>0?'pos':d<0?'neg':'')+'">'+(d>0?'+':'')+fmt(d)+'</span>'}
     return [info(r,r.exp_id),h(r.parent_exp_id),diff('a'),diff('b'),pct(value(r,'win')),risks(r)]}),'登记直接父项和逐项成绩后显示配对变化。'));
  }else if(page==='assets')s=section('数据与模型清单',assets());
  else{
