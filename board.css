@@ -52,6 +52,8 @@ tbody button{font-weight:600}.mainval{font-weight:650}.numeric{font-variant-nume
 .pill.bad{background:var(--loss);color:var(--bad);border-color:color-mix(in srgb,var(--bad) 35%,var(--line))}
 .tags{gap:5px}.pos{color:var(--ok)}.neg{color:var(--bad)}
 .timeline{padding:15px 18px 3px}
+.event>div{min-width:0}
+.event strong,.event .meta{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2}
 .event{display:flex;align-items:baseline;position:relative;gap:13px;padding:0 0 15px 20px}
 .event:before{position:absolute;left:0;top:7px;width:8px;height:8px;content:"";background:var(--blue);border-radius:50%}
 .event:not(:last-child):after{position:absolute;left:3.5px;top:16px;bottom:-6px;width:1px;content:"";background:var(--line)}

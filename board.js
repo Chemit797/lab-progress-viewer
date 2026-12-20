@@ -96,7 +96,7 @@ function notes(short=false){
  return rows.map(n=>'<article class="box"><div class="row"><h3>'+info(n,n.summary||n.id)+'</h3><div class="tags">'+lane(n)+tag(n.status)+'</div></div><p>'+h(n.for_agents||'')+'</p><small>'+h(n.date||'')+'　'+h(compact(n.evidence)||'')+'</small></article>').join('')||blank('尚无符合条件的研究笔记。')
 }
 function timeline(){
- return data.events.length?'<div class="box timeline">'+data.events.slice(0,6).map(e=>'<div class="event"><time>'+h(e.time?stamp(e.time):e.when)+'</time><div><strong>'+h(e.name)+'</strong><div class="meta">'+h(e.who||'')+' '+link(e.url,'查看 ↗')+'</div></div></div>').join('')+'</div>':blank('暂无变更。')
+ return data.events.length?'<div class="box timeline">'+data.events.slice(0,4).map(e=>'<div class="event"><time>'+h(e.time?stamp(e.time):e.when)+'</time><div><strong title="'+h(e.name)+'">'+h(e.name)+'</strong><div class="meta">'+link(e.url,'查看 ↗')+' '+h(e.who||'')+'</div></div></div>').join('')+'</div>':blank('暂无变更。')
 }
 function assets(){
  return '<div class="cols">'+data.assets.map(a=>'<article class="box"><div class="row"><h3>'+h(a.name)+'</h3>'+pill(a.files.length+' 项')+'</div><p class="prose">'+h(a.files.join(' · ')||'暂无登记')+'</p>'+link(a.url,'查看目录 ↗')+'</article>').join('')+'</div>'
@@ -161,7 +161,7 @@ function render(){
  el('foot').textContent=(data.source||'本机快照')+' · '+(data.ref||'—')+' · '+(data.as_of?stamp(data.as_of):'示例');
 }
 function load(d,source){
- if(!d||d.schema!==1||!['tasks','experiments','submissions','notes','checks','events','assets','issues'].every(k=>Array.isArray(d[k])))throw Error('快照格式不受支持');
+ if(!d||d.schema!==1||!['tasks','experiments','submissions','notes','checks','events','assets','issues'].every(k=>Array.isArray(d[k])&&d[k].every(x=>x!=null)))throw Error('快照格式不受支持');
  if(!d.assets.every(a=>Array.isArray(a.files)))throw Error('资产清单不完整');
  const prev=[data,mode,cfg,tabIds];
  try{
