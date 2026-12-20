@@ -71,6 +71,28 @@ dl{display:grid;grid-template-columns:minmax(100px,29%) 1fr;gap:0;margin:10px 0}
 dt,dd{margin:0;padding:7px 4px;border-bottom:1px solid var(--line);white-space:pre-wrap}
 dt{color:var(--dim)}
 .prose{white-space:pre-wrap;max-height:480px;overflow:auto}
+.rankings :is(td,th){padding-inline:9px}
+.rankings td:nth-child(9){max-width:180px;white-space:normal;overflow-wrap:anywhere;font-size:12px;color:var(--dim)}
+.rankings td:nth-child(2) button,.leaders td:nth-child(2) button{max-width:290px;white-space:normal;overflow-wrap:anywhere;text-align:left}
+.leaders{container-type:inline-size}
+@container (max-width:690px){
+ .leaders table,.leaders tbody{display:block}
+ .leaders thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ .leaders tr{display:grid;grid-template-columns:1fr 1fr auto;align-items:center;gap:9px 6px;padding:12px;border-bottom:1px solid var(--line)}
+ .leaders tr:last-child{border:0}
+ .leaders td{border:0;padding:0;text-align:left;min-width:0}
+ .leaders td:nth-child(2){grid-column:1/4;grid-row:1}
+ .leaders td:nth-child(2) button{max-width:100%}
+ .leaders td:nth-child(1){grid-column:1;grid-row:3}
+ .leaders td:nth-child(3){grid-column:1;grid-row:2}
+ .leaders td:nth-child(4){grid-column:2;grid-row:2}
+ .leaders td:nth-child(5){grid-column:2;grid-row:3}
+ .leaders td:nth-child(6){grid-column:3;grid-row:2/4}
+ .leaders td:nth-child(1),.leaders td:nth-child(5){font-size:12px;color:var(--dim)}
+ .leaders td:nth-child(1)::before,.leaders td:nth-child(5)::before{content:"名次 "}
+ .leaders td:nth-child(3)::before{content:"A  ";color:var(--dim)}
+ .leaders td:nth-child(4)::before{content:"B  ";color:var(--dim)}
+}
 @media(max-width:1050px){.layout{grid-template-columns:1fr;gap:18px}header{gap:12px}.stats{gap:10px}.stat{padding:10px}.value{font-size:25px}.smallvalue{font-size:21px}}
 @media(max-width:790px){.stats,.cols{grid-template-columns:1fr 1fr}.shell{margin-top:10px;width:93%}nav button{font-size:13px;padding:6px 11px}header{padding:16px 0}.actions{gap:5px 12px}.bar small{margin-left:0}.stat{border-left-width:4px}.strip{padding:8px 10px}h1{font-size:24px}h2{font-size:20px}th,td{font-size:13px;padding:10px}.bar{gap:6px}.brand{gap:4px 10px}.event{gap:9px}.filters input{max-width:none}}
 @media(max-width:560px){.cols{grid-template-columns:1fr}.strip,.meta,small,.caption,footer{font-size:12px}.box{padding:13px}.stat{padding:10px 12px}.stats{gap:8px}.value{font-size:23px}.smallvalue{font-size:19px}.actions button{padding:4px 0}.filters select{max-width:100%}.dh,#db{padding:14px}.event{padding-left:17px}}

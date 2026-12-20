@@ -31,10 +31,10 @@ function link(x,label='核对原件 ↗'){
  return '<a href="'+h(x)+'" target="_blank" rel="noreferrer noopener">'+h(label)+'</a>'
 }
 const lane=r=>r.conflict?pill('版本冲突','bad'):r.lane==='draft'?pill('草稿 PR #'+r.pr,'warn'):r.lane==='pr'?pill('待合并 #'+r.pr,'info'):r.lane==='branch'?pill('工作分支','info'):pill('已合并','ok');
-function table(head,body,empty){
+function table(head,body,empty,style=''){
  if(!body.length)return blank(empty||'还没有符合条件的记录。');
  const cell=(v,i,kind)=>'<'+kind+' class="'+(head[i][1]||'')+'">'+v+'</'+kind+'>';
- return '<div class="gridtable"><table><thead><tr>'+head.map(([s],i)=>cell(s,i,'th')).join('')+'</tr></thead><tbody>'+body.map(r=>'<tr>'+r.map((v,i)=>cell(v,i,'td')).join('')+'</tr>').join('')+'</tbody></table></div>'
+ return '<div class="gridtable '+h(style)+'"><table><thead><tr>'+head.map(([s],i)=>cell(s,i,'th')).join('')+'</tr></thead><tbody>'+body.map(r=>'<tr>'+r.map((v,i)=>cell(v,i,'td')).join('')+'</tr>').join('')+'</tbody></table></div>'
 }
 const info=(r,label)=>action('detail',details.push(r)-1,label);
 const fieldMap={exp_id:'实验',sub_id:'提交',task_id:'任务',parent_exp_id:'直接父项',git_commit:'训练代码版本',git_dirty:'未提交改动',agent:'执行者',title:'标题',status:'状态',owner:'负责人',priority:'优先级',hypothesis:'研究假设',single_change:'单项改动',scope_files:'文件范围',claimed_at:'认领时间',outcome_summary:'研究结论',reopen_condition:'重开条件',cv_track_a_mean:'Track A',cv_track_a_std:'A 标准差',cv_track_b:'Track B',cv_track_b_std:'B 标准差',cv_track_b_worst:'B 最差组',track_b_groups:'各组分数',proxy_sha256:'分组版本',folds_sha256:'折划分版本',track_a_folds:'各折分数',paired_win_rate_vs_parent:'配对胜率',branch:'来源分支',pr:'PR 编号',lane:'来源',record_sha:'记录版本',config_path:'实验配置',verdict:'结论',notes:'备注',public_lb:'公榜',selected_for_final:'已选中',exp_ids:'关联实验',related_exps:'相关实验',parent_sub:'上次提交',summary:'发现',for_agents:'后续建议',evidence:'依据',date:'日期',weights:'权重',author:'作者',submitted_by:'提交人',conflict:'冲突来源',pillar:'研究方向',file_sha256:'文件摘要',type:'类型'};
@@ -91,7 +91,7 @@ function rankTable(short=false){
  const header=(k,label)=>short?label:action('sort',k,label+(order===k?(asc?' ↑':' ↓'):' ↕'),order===k?'sort':'');
  if(short)rr=rr.slice(0,5);
  return table([['A 名次','numeric'],['实验'],[header('a','Track A'),'numeric'],[header('b','Track B'),'numeric'],['B 名次','numeric'],['来源'],...(!short?[[header('worst','B 最差组'),'numeric'],[header('win','胜率'),'numeric'],['父项'],['负责人'],['核查']]:[])],
- rr.map(r=>[a(r),info(r,r.exp_id),'<span class="mainval">'+fmt(value(r,'a'))+'</span>',fmt(value(r,'b')),b(r),lane(r),...(!short?[fmt(value(r,'worst')),pct(value(r,'win')),h(r.parent_exp_id||'—'),h(r.owner),risks(r)]:[])]),'尚无可显示的实验记录。')
+ rr.map(r=>[a(r),info(r,r.exp_id),'<span class="mainval">'+fmt(value(r,'a'))+'</span>',fmt(value(r,'b')),b(r),lane(r),...(!short?[fmt(value(r,'worst')),pct(value(r,'win')),h(r.parent_exp_id||'—'),h(r.owner),risks(r)]:[])]),'尚无可显示的实验记录。',short?'leaders':'rankings')
 }
 function subs(short){
  const r=data.submissions.filter(x=>short||matches(x)&&(!filter||filter==='chosen'&&x.selected_for_final===true||filter==='pending'&&!num(x.public_lb)));
