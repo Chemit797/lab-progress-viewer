@@ -1,9 +1,9 @@
-# Lab Progress Viewer
+# Novartis 研究看板
 
-[Open viewer](https://chemit797.github.io/lab-progress-viewer/)
+[直接打开研究看板](https://chemit797.github.io/lab-progress-viewer/)
 
-A static reader for research progress snapshots. Open the page and select a local JSON file, or drag it into the window. No account credentials or project data are bundled. The viewer never asks for a GitHub token.
+打开即可查看最新发布的研究进度、双轨名次、任务分布和验证覆盖。浏览器每分钟检查更新，刷新按钮可立即检查。
 
-A project can also start the viewer through a local read-only helper. In this mode it checks the loopback service while the tab is visible. Project information is not sent to a remote API. Only open snapshots from trusted sources and use a trusted copy of the viewer.
+公开摘要仅含计数、分类、匿名编号及名次。持有队内链接的成员可以查看完整实验详情。请妥善保管专用链接，不要将它粘贴到公开页面、工单或日志中。无需填写 GitHub 令牌。
 
-The source contains the styles, rendering logic and connection instructions. There are no build steps or third-party dependencies.
+本仓库提供静态页面与发布包。原始比赛数据、模型和逐行预测不随看板发布。

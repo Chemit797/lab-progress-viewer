@@ -16,7 +16,7 @@ const phases={opening:'开赛准备',explore:'探索比较',improve:'组合优�
 const status={backlog:'待认领',in_progress:'进行中',blocked:'受阻',dead_end:'已证伪',done:'已完成',promising:'有潜力',active:'有效',superseded:'被替代',keep:'保留观察',promote:'进入融合池',discard:'放弃',promote_champion:'当前采用',keep_for_ensemble:'融合备选',reject_overfit:'退回'};
 const colors={in_progress:'info',blocked:'warn',dead_end:'bad',done:'ok',promising:'ok',promote:'ok',discard:'bad',promote_champion:'ok',keep_for_ensemble:'info',reject_overfit:'bad'};
 const tag=x=>pill(status[x]||x||'未登记',colors[x]||'');
-let data,mode='connect',page='home',term='',filter='',order='a',asc=false,userPhase='auto',details=[],syncing=false,live=null,file=null,cfg={},tabIds=[],lastMark='';
+let data,mode='loading',page='home',term='',filter='',order='a',asc=false,userPhase='auto',details=[],syncing=false,live=null,file=null,cfg={},tabIds=[],lastMark='';
 function link(x,label='核对原件 ↗'){
  if(!x||!/^https:\/\/github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\//.test(x))return '';
  return '<a href="'+h(x)+'" target="_blank" rel="noreferrer noopener">'+h(label)+'</a>'
@@ -110,7 +110,9 @@ function notes(short=false){
  return rows.map(n=>'<article class="box"><div class="row"><h3>'+info(n,n.summary||n.id)+'</h3><div class="tags">'+lane(n)+tag(n.status)+'</div></div><p>'+h(n.for_agents||'')+'</p><small>'+h(n.date||'')+'　'+h(compact(n.evidence)||'')+'</small></article>').join('')||blank('尚无符合条件的研究笔记。')
 }
 function timeline(){
- return data.events.length?'<div class="box timeline">'+data.events.slice(0,4).map(e=>'<div class="event"><time>'+h(e.time?stamp(e.time):e.when)+'</time><div><strong title="'+h(e.name)+'">'+h(e.name)+'</strong><div class="meta">'+link(e.url,'查看 ↗')+' '+h(e.who||'')+'</div></div></div>').join('')+'</div>':blank('暂无变更。')
+ const seen=new Set();
+ const events=data.events.filter(e=>!seen.has(e.name)&&seen.add(e.name));
+ return events.length?'<div class="box timeline">'+events.slice(0,4).map(e=>'<div class="event"><time>'+h(e.time?stamp(e.time):e.when)+'</time><div><strong title="'+h(e.name)+'">'+h(e.name)+'</strong><div class="meta">'+link(e.url,'查看 ↗')+' '+h(e.who||'')+'</div></div></div>').join('')+'</div>':blank('暂无变更。')
 }
 function assets(){
  return '<div class="cols">'+data.assets.map(a=>'<article class="box"><div class="row"><h3>'+h(a.name)+'</h3>'+pill(a.files.length+' 项')+'</div><p class="prose">'+h(a.files.join(' · ')||'暂无登记')+'</p>'+link(a.url,'查看目录 ↗')+'</article>').join('')+'</div>'
@@ -128,10 +130,12 @@ function phase(){
 function stats(){
  const champ=data.submissions.find(r=>r.verdict==='promote_champion'&&r.lane==='main'&&!r.conflict);
  const best=data.experiments.filter(r=>value(r,'a')!==null).sort((a,b)=>value(b,'a')-value(a,'a'))[0];
+ const robust=data.experiments.filter(r=>value(r,'b')!==null).sort((a,b)=>value(b,'b')-value(a,'b'))[0];
  const list=[
- ['在研任务',data.tasks.filter(t=>t.status==='in_progress').length+' / '+data.tasks.length,'最高优先级待认领 '+data.tasks.filter(t=>t.status==='backlog'&&t.priority==='P0').length+' 项'],
+ ['研究任务',data.tasks.length,'进行中 '+data.tasks.filter(t=>t.status==='in_progress').length+' 项 · 待认领 '+data.tasks.filter(t=>t.status==='backlog').length+' 项'],
  ['实验记录',data.experiments.length,'分支记录 '+data.experiments.filter(r=>r.lane!=='main').length+' 项'],
  ['Track A 领先',best?fmt(value(best,'a')):'—',best?(expLabel(best)[1]||best.exp_id)+' · '+(best.lane==='main'?'已合并':'分支'):'尚无可比成绩'],
+ !champ&&robust?['Track B 领先',fmt(value(robust,'b')),expLabel(robust)[1]||robust.exp_id]:
  ['团队采用方案',champ?champ.sub_id:'—',champ?'公榜 '+fmt(champ.public_lb):'未指定 · 提交记录 '+data.submissions.length+' 条']];
  return '<section class="stats">'+list.map(([key,x,caption])=>'<div class="stat"><div class="meta">'+h(key)+'</div><div class="value '+(String(x).length>9?'smallvalue':'')+'">'+h(x)+'</div><div class="meta">'+h(caption)+'</div></div>').join('')+'</section>'
 }
@@ -152,7 +156,93 @@ function results(){
  if(page==='submissions')return subs(false);
  return notes()
 }
+const groups=['看板与基础设施','数据与分布','特征研究','模型研究','融合与后处理','其他'];
+const groupShort=['基础设施','数据研究','特征研究','模型研究','融合研究','其他'];
+const laneText=['已合并','待合并','草稿','分支','待核对'];
+const displayNo=i=>'实验 '+String(i).padStart(3,'0');
+const displayRank=i=>Number.isInteger(i)?'第 '+i+' 名':'待验证';
+const publicRows=()=>data.overview.rows;
+const tally=(rows,test)=>rows.filter(test).length;
+function compactStats(items){
+ return '<section class="stats">'+items.map(([title,count,desc])=>'<div class="stat"><div class="meta">'+h(title)+'</div><div class="value">'+h(count)+'</div><div class="meta">'+h(desc)+'</div></div>').join('')+'</section>'
+}
+function publicStats(){
+ const o=data.overview,rows=o.rows,complete=tally(rows,r=>r[1]&&r[2]);
+ return compactStats([
+  ['实验记录',rows.length,'已完成 '+o.folds.toLocaleString('zh-CN')+' 折验证'],
+  ['双轨验证',complete+' / '+rows.length,'同时具备 A、B 两项名次'],
+  ['研究任务',o.tasks.length,'已完成 '+tally(o.tasks,r=>r[1]===0)+' 项 · 在研 '+tally(o.tasks,r=>r[1]===2)+' 项'],
+  ['研究笔记',o.notes,'提交记录 '+o.submissions+' 条']
+ ])
+}
+function groupOverview(){
+ const rows=publicRows(),tasks=data.overview.tasks;
+ const series=groups.map((title,i)=>({title,i,total:tally(rows,r=>r[4]===i),tasks:tally(tasks,t=>t[0]===i)}))
+  .filter(g=>g.total||g.tasks).sort((a,b)=>b.total-a.total);
+ const max=Math.max(1,...series.map(g=>g.total));
+ return '<div class="box group-chart">'+series.map(g=>{
+  const label=g.total?action('group',g.i,g.title):h(g.title);
+  return '<div class="group"><div class="row"><span>'+label+'<small> · '+g.tasks+' 项任务</small></span><b>'+g.total+' <small>项实验</small></b></div><div class="meter"><i style="width:'+100*g.total/max+'%"></i></div></div>'
+ }).join('')+'</div>'
+}
+function overviewTable(limit=0){
+ const sort=order==='b'?2:order==='id'?0:1;
+ const rows=publicRows().filter(r=>(!filter||r[4]===Number(filter))&&(!term||displayNo(r[0]).includes(term.trim())||groups[r[4]].includes(term.trim())));
+ rows.sort((a,b)=>a[sort]===b[sort]?a[0]-b[0]:a[sort]===null?1:b[sort]===null?-1:(a[sort]-b[sort])*(asc?-1:1));
+ const head=(k,v)=>action('sort',k,v+(order===k?(asc?' ↓':' ↑'):' ↕'),order===k?'sort':'');
+ const place=x=>x==null?'—':'<span class="'+(x<=3?'podium':'')+'">'+h(x)+'</span>';
+ return table([[head('id','实验')],['方向'],[head('a','A 名次'),'numeric'],[head('b','B 名次'),'numeric'],['状态']],
+ rows.slice(0,limit||undefined).map(r=>[action('publicrow',r[0],displayNo(r[0]))+(r[5]?' '+pill('压力测试'):''),
+  h(groupShort[r[4]]),place(r[1]),place(r[2]),pill(laneText[r[3]],['ok','info','warn','',''][r[3]])]),
+ '暂无匹配的实验。','summary-table')
+}
+function rankPlot(){
+ const rows=publicRows().filter(r=>r[1]&&r[2]);
+ if(!rows.length)return blank('尚无双轨比较。');
+ const max=Math.max(2,publicRows().length);
+ const ticks=[1,Math.ceil(max/4),Math.ceil(max/2),Math.ceil(max*3/4),max].filter((n,i,a)=>a.indexOf(n)===i);
+ const x=t=>40+((t-1)/(max-1))*620,y=t=>22+((t-1)/(max-1))*180;
+ let svg='<svg viewBox="0 0 686 242" aria-label="每个点代表一项实验，越靠左上，双轨名次越高" role="img">';
+ for(const v of ticks){
+  svg+='<path d="M40 '+y(v)+'H660 M'+x(v)+' 22V202" stroke="var(--line)" fill="none"/><text x="22" y="'+(y(v)+5)+'" text-anchor="end">'+v+'</text><text x="'+x(v)+'" y="225" text-anchor="middle">'+v+'</text>'
+ }
+ svg+='<path d="M40 22L660 202" stroke="var(--dim)" stroke-dasharray="5 6" opacity=".55"/>';
+ for(const r of rows){
+  const best=Math.min(r[1],r[2])<=3;
+  svg+='<circle data-publicrow="'+r[0]+'" cx="'+x(r[1])+'" cy="'+y(r[2])+'" r="'+(best?5.3:4.1)+'" fill="'+(best?'var(--ok)':'var(--blue)')+'"><title>'+h(displayNo(r[0])+' · A '+displayRank(r[1])+' · B '+displayRank(r[2]))+'</title></circle>'
+ }
+ return '<div class="box rank-plot"><div class="row"><small>纵轴 · B 名次</small><small>靠近左上角的实验在两项验证中都靠前</small></div>'+svg+'</svg><div class="row"><small>虚线表示两项名次相同</small><small>横轴 · A 名次</small></div></div>'
+}
+function publicDetail(n){
+ const r=publicRows().find(v=>v[0]===Number(n));
+ if(!r)return;
+ modal(displayNo(r[0]),'<div class="tags">'+pill(groups[r[4]],'info')+pill(laneText[r[3]])+'</div><dl><dt>Track A · 稳定性</dt><dd>'+displayRank(r[1])+'</dd><dt>Track B · 跨组表现</dt><dd>'+displayRank(r[2])+'</dd></dl><p>名次根据当前全部已登记的可比实验计算。两项均为本地验证，Kaggle 排行榜另行记录。</p>')
+}
+function publicPage(){
+ const o=data.overview;
+ const tabs={home:'总览',experiments:'实验对比',tasks:'研究进度'};
+ if(!Object.hasOwn(tabs,page))page='home';
+ el('tabs').innerHTML=Object.entries(tabs).map(([k,v])=>'<button data-nav="'+k+'" '+(page===k?'aria-current="page"':'')+'>'+v+'</button>').join('');
+ const legend='<p class="caption">A 衡量重复分折下的稳定性，B 衡量跨组表现。两列均为本地验证名次，数值越小越靠前。</p>';
+ const groupsBox=section('研究方向',groupOverview());
+ let body='';
+ if(page==='home'){
+  body=publicStats()+'<div class="layout">'+section('统一实验榜','<div id="result">'+overviewTable(6)+'</div>'+legend,action('nav','experiments','全部 '+o.rows.length+' 项 →'))+groupsBox+'</div>'+section('双轨名次分布',rankPlot(),pill('本地验证','info'))
+ }else if(page==='experiments'){
+  const opts={'':'全部方向'};
+  groups.forEach((g,i)=>{if(o.rows.some(r=>r[4]===i))opts[i]=g});
+  body=section('实验对比',searchBox('按编号或研究方向查找',opts)+'<div id="result">'+overviewTable()+'</div>'+legend,pill(o.rows.length+' 项'))
+ }else{
+  const summary=groups.map((g,i)=>[g,o.tasks.filter(t=>t[0]===i)]).filter(([,tasks])=>tasks.length);
+  body=publicStats()+section('各方向任务进度',table([['研究方向'],['任务数','numeric'],['已完成','numeric'],['有潜力','numeric'],['在研','numeric'],['待认领','numeric'],['受阻','numeric'],['已证伪','numeric']],summary.map(([g,t])=>[h(g),String(t.length),...[0,1,2,3,4,5].map(i=>String(tally(t,x=>x[1]===i)))])))+section('双轨名次分布',rankPlot())
+ }
+ el('main').innerHTML=body;
+ el('foot').textContent='研究进度 · '+stamp(data.published)+' 发布 · 已隐藏队内实验名称与分数';
+}
+function activeRows(){return mode==='public'?overviewTable(page==='home'?6:0):results()}
+
 function render(){
+ if(mode==="public"){publicPage();return}
  details=[];
  if(!tabIds.includes(page))page='home';
  el('tabs').innerHTML=tabIds.map(k=>'<button data-nav="'+k+'" '+(page===k?'aria-current="page"':'')+'>'+h(cfg.labels?.[k]||labels[k])+'</button>').join('');
@@ -188,7 +278,8 @@ function load(d,source){
   if(tabIds.length===1)tabIds=Object.keys(labels);
   el('heading').textContent=d.title||'研究看板';document.title=el('heading').textContent;
   document.body.dataset.mode=mode;
-  el('origin').textContent=({file:'本机快照　·　只读',live:'GitHub 同步　·　团队只读视图',offline:'离线快照　·　数据截至生成时'})[mode];
+  el('choose').hidden=source==='team';
+  el('origin').textContent=({team:'Novartis · 团队研究记录',file:'本机快照　·　只读',live:'GitHub 同步　·　团队只读视图',offline:'离线快照　·　数据截至生成时'})[mode];
   el('state').textContent=mode==='offline'?'离线记录':(mode==='live'?'同步 ':'读取 ')+stamp(new Date().toISOString());
   el('refresh').hidden=mode==='offline';
   if(el('drawer').open)el('drawer').close();
@@ -198,8 +289,74 @@ function load(d,source){
 function warn(t){el('alert').textContent=t;el('alert').hidden=false}
 function reset(){page='home';term='';filter='';userPhase='auto';order='a';asc=false;lastMark=''}
 let epoch=0;
-function leave(){epoch++;live=null;file=null;reset()}
+function leave(){epoch++;remote=false;teamKey=null;live=null;file=null;reset()}
+let remote=false,teamKey=null,revision='',issued=0;
+function bytes(s){
+ const binary=atob(s.replace(/-/g,'+').replace(/_/g,'/'));
+ return Uint8Array.from(binary,c=>c.charCodeAt(0))
+}
+async function teamView(bundle){
+ const key=await crypto.subtle.importKey('raw',bytes(teamKey),'AES-GCM',false,['decrypt']);
+ const packet=bytes(bundle.sealed);
+ const clear=await crypto.subtle.decrypt({name:'AES-GCM',iv:packet.slice(0,12),
+  additionalData:new TextEncoder().encode('novartis-board-v1')},key,packet.slice(12));
+ return JSON.parse(new TextDecoder().decode(clear))
+}
+function showSummary(bundle){
+ if(!Array.isArray(bundle.overview?.rows)||!Array.isArray(bundle.overview.tasks))throw Error('缺少汇总');
+ data={overview:bundle.overview,published:bundle.published};
+ mode='public';cfg={};details=[];document.body.dataset.mode=mode;
+ el('origin').textContent='Novartis · Breast Cancer Progression Prediction';
+ el('choose').hidden=true;el('refresh').hidden=false;
+ if(el('drawer').open)el('drawer').close();
+ publicPage()
+}
+async function download(force){
+ if(syncing)return;
+ const before=epoch;
+ syncing=true;
+ const tick=Date.now();
+ el('refresh').textContent='更新中…';
+ try{
+  const url=new URL('progress.json',location.href);
+  url.searchParams.set('v',String(force?tick:Math.floor(tick/60000)));
+  const response=await fetch(url,{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(16000)});
+  if(!response.ok)throw Error('response');
+  const bundle=await response.json();
+  if(before!==epoch)return;
+  if(bundle.format!==1||!Number.isFinite(Date.parse(bundle.published)))throw Error('format');
+  if(issued>Date.parse(bundle.published))return;
+  if(revision===bundle.published&&data&&!force){
+   el('alert').hidden=true;return
+  }
+  el('alert').hidden=true;
+  let unlocked=null;
+  if(teamKey){
+   try{unlocked=await teamView(bundle)}catch{}
+   if(before!==epoch)return
+  }
+  if(unlocked)load(unlocked,'team');
+  else{
+   showSummary(bundle);
+   if(teamKey)warn('这条队内链接已失效。当前显示公开进度。')
+  }
+  issued=Date.parse(bundle.published);
+  revision=teamKey&&!unlocked?'':bundle.published;
+  el('state').textContent='发布 '+stamp(bundle.published);
+  el('state').title='网页每分钟检查已发布的更新'
+ }catch{
+  if(before!==epoch)return;
+  if(!data){
+   el('state').textContent='正在重试';
+   el('main').innerHTML=blank('暂时无法读取最新进度，页面会自动重试。');
+  }else warn('本次更新未成功，保留上次读取的记录。')
+ }finally{
+  syncing=false;el('refresh').textContent='刷新'
+ }
+}
+
 async function refresh(force=false){
+ if(remote)return download(force);
  if(syncing)return;
  if(!live&&!file){el('file').click();return}
  const before=epoch;
@@ -237,18 +394,20 @@ el('refresh').onclick=()=>refresh(true);
 function theme(dark){document.documentElement.classList.toggle('dark',dark);el('theme').textContent=dark?'浅色':'深色'}
 el('theme').onclick=()=>theme(!document.documentElement.classList.contains('dark'));
 el('hide').onclick=()=>el('drawer').close();
-el('help').onclick=()=>modal('数据来源与使用说明','<h3>打开团队记录</h3><p>使用团队仓库说明中的同步工具启动，或点击「载入快照」选择本机 JSON。可以拖入文件。</p><h3>更新与权限</h3><p>页面仅向本机同步工具读取记录。连接模式会在页面可见时每分钟检查一次，切回窗口也会检查。支持文件句柄的浏览器可重读同一个文件，其他浏览器需重新选择。离线快照保留生成时内容，请妥善保管。</p><h3>如何读榜</h3><p>已合并、分支和草稿共同排名，标签标明来源。名次与团队实际采用的版本分开记录。阶段预览仅影响这个页面。</p>');
+el('help').onclick=()=>modal('数据来源与更新','<h3>研究进度</h3><p>看板按 GitHub 已登记的主线和分支记录汇总。浏览器每分钟检查发布版本，刷新可立即检查。页面显示的是数据发布时间。</p><h3>本地验证</h3><p>两个名次分别对应重复分折验证和跨组验证。点击实验查看明细。名次随全榜更新，与 Kaggle 官方排名分开。</p><h3>浏览范围</h3><p>普通链接显示匿名进度。队内专用链接可直接打开详细研究记录，仅在队内保存和使用。离线版保留生成时内容。</p>');
 document.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b||!data)return;
  const d=b.dataset;
- if(d.nav){page=d.nav;term=filter='';render();window.scrollTo(0,0)}
+ if(d.nav){page=d.nav;term=filter='';if(mode==='public'){order='a';asc=false}render();window.scrollTo(0,0)}
+ else if(mode==='public'&&d.publicrow)publicDetail(d.publicrow);
+ else if(mode==='public'&&d.group!=null){page='experiments';term='';filter=d.group;render();window.scrollTo(0,0)}
  else if(d.detail!=null&&details[d.detail])detail(details[d.detail]);
- else if(d.sort){asc=order===d.sort?!asc:false;order=d.sort;details=[];el('result').innerHTML=results()}
+ else if(d.sort){asc=order===d.sort?!asc:false;order=d.sort;details=[];el('result').innerHTML=activeRows()}
  else if(d.issues)modal('需要核对的记录',data.issues.map(x=>'<p>'+h(x)+'</p>').join(''))
 });
-document.addEventListener('input',e=>{if(e.target.id==='query'){term=e.target.value;details=[];el('result').innerHTML=results()}});
+document.addEventListener('input',e=>{if(e.target.id==='query'){term=e.target.value;details=[];el('result').innerHTML=activeRows()}});
 document.addEventListener('change',e=>{
- if(e.target.id==='filter'){filter=e.target.value;details=[];el('result').innerHTML=results()}
+ if(e.target.id==='filter'){filter=e.target.value;details=[];el('result').innerHTML=activeRows()}
  if(e.target.id==='phase'){userPhase=e.target.value;render()}
 });
 theme(false);
@@ -258,14 +417,12 @@ if(sid&&/^[a-f0-9]{48}$/.test(sid)&&/^\d{1,5}$/.test(port)&&Number(port)>1023&&N
  history.replaceState(null,'',location.pathname);live={port,sid};
  el('origin').textContent='正在连接本机同步工具…';refresh(true)
 }else if(el('local-payload'))load(JSON.parse(el('local-payload').textContent),'offline');
-else {
- document.body.dataset.mode='connect';
- el('state').textContent='未连接';
- el('main').innerHTML='<section class="connect"><article class="box"><h2>打开队内看板</h2><p>在比赛仓库中双击下方启动文件。浏览器会自动打开已连接的看板，每分钟同步 GitHub 上的任务和实验。</p><code>board/dashboard/start.cmd</code><p>也可以在仓库根目录运行</p><code>python scripts/research_board.py</code><button type="button" class="btn" id="copy">复制启动命令</button></article><article class="box"><h2>读取本机快照</h2><p>将本机生成的 snapshot.json 拖到这里，或从电脑选择文件。数据只在当前浏览器中读取。</p><button type="button" class="btn" id="open-snapshot">选择快照文件</button><p>已有离线版时可直接打开</p><code>outputs/research-board/index.html</code></article></section>';
- el('open-snapshot').onclick=()=>el('choose').click();
- el('copy').onclick=async e=>{const label=e.currentTarget;try{await navigator.clipboard.writeText('python scripts/research_board.py');label.textContent='已复制'}catch{label.textContent='请复制上方命令'}};
- el('foot').textContent='队内数据保留在本机。此页不会索取 GitHub 令牌。';
+else{
+ remote=true;teamKey=fragment.get('team');
+ if(teamKey&&!/^[a-zA-Z0-9_-]{43}$/.test(teamKey))teamKey='invalid';
+ download(false)
 }
-const check=()=>{if(!document.hidden&&(live||file))refresh()};
+const check=()=>{if(!document.hidden&&(remote||live||file))refresh()};
+window.addEventListener('hashchange',()=>{if(remote&&(location.hash.startsWith('#team=')||!location.hash))location.reload()});
 setInterval(check,60000);document.addEventListener('visibilitychange',check);
 })();

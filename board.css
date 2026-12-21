@@ -22,7 +22,7 @@ nav button[aria-current],nav button:hover,.btn:hover{background:var(--soft);bord
 nav button[aria-current]{font-weight:600}
 #state,small,footer,.meta,.caption,.sub{color:var(--dim);font-size:13px}
 #state:before{content:"";display:inline-block;background:var(--ok);width:8px;height:8px;border-radius:50%;margin-right:6px}
-body[data-mode="connect"] #state:before,body[data-mode="file"] #state:before{background:var(--warn)}
+body[data-mode="file"] #state:before{background:var(--warn)}
 section+section,section+.layout,.layout+section{margin-top:24px}
 .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
 .box,.stat,.gridtable,.blank{background:var(--paper);border:1px solid var(--line);border-radius:8px;min-width:0}
@@ -108,3 +108,29 @@ dt{color:var(--dim)}
 .exp-id button{color:inherit;font:inherit;text-align:left}
 .rankings .exp-title,.rankings .exp-id{min-width:220px;max-width:320px}
 .leaders .exp-title button{flex:1 1 115px}
+.loading{color:var(--dim);margin-top:16px}
+.group-chart{padding:10px 20px}
+.group{padding:10px 0 12px}
+.group+.group{border-top:1px solid var(--line)}
+.group .row{margin-bottom:8px;gap:4px}
+.group .row small{font-weight:400}
+.group button{font-weight:600}
+.meter{height:6px;border-radius:6px;background:var(--alt)}
+.meter i{display:block;height:100%;border-radius:6px;background:var(--blue)}
+.group:nth-child(2) i{background:#538762}
+.group:nth-child(3) i{background:#bf8134}
+.group:nth-child(4) i{background:#8895b7}
+.summary-table th,.summary-table td{padding:12px 16px}
+.summary-table .podium{color:var(--ok);font-weight:700}
+.rank-plot svg{display:block;width:100%;max-height:310px;font:12px system-ui;overflow:visible}
+.rank-plot text{fill:var(--dim)}
+.rank-plot circle{cursor:pointer;opacity:.8;stroke:var(--paper);stroke-width:1px}
+.rank-plot circle:hover{opacity:1;stroke:var(--text);stroke-width:2px}
+@media(max-width:660px){
+ .summary-table :is(th,td):nth-child(2){display:none}
+ .summary-table th,.summary-table td{padding:10px 6px;font-size:12px}
+ .summary-table .pill{font-size:11px;padding:2px 7px}
+ .rank-plot svg{font-size:18px}
+ .rank-plot .row{gap:3px}
+ .group-chart{padding:4px 13px}
+}
