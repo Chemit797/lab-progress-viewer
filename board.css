@@ -103,3 +103,8 @@ dt{color:var(--dim)}
 .connect code{display:block;padding:10px 12px;background:var(--alt);border:1px solid var(--line);border-radius:5px;white-space:normal;overflow-wrap:anywhere}
 .connect .btn{margin-top:14px;background:var(--soft);border-color:var(--blue);color:var(--blue)}
 @media(max-width:760px){.connect{grid-template-columns:1fr}}
+.exp-title{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;white-space:normal}
+.exp-id{font:11px/1.45 ui-monospace,Consolas,monospace;color:var(--dim);white-space:normal;overflow-wrap:anywhere;margin-top:4px}
+.exp-id button{color:inherit;font:inherit;text-align:left}
+.rankings .exp-title,.rankings .exp-id{min-width:220px;max-width:320px}
+.leaders .exp-title button{flex:1 1 115px}

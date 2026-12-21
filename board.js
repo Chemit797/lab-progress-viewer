@@ -42,7 +42,17 @@ function detail(r){
 function searchBox(placeholder,options){
  return '<div class="filters"><input id="query" aria-label="搜索" placeholder="'+h(placeholder)+'" value="'+h(term)+'" type="search"><select id="filter" aria-label="筛选">'+Object.entries(options).map(([v,l])=>'<option value="'+h(v)+'" '+(v===filter?'selected':'')+'>'+h(l)+'</option>').join('')+'</select></div>'
 }
-function matches(r){return !term||JSON.stringify(r).toLowerCase().includes(term.trim().toLowerCase())}
+function expLabel(r){
+ const pair=cfg.experiment_labels?.[r.exp_id];
+ return Array.isArray(pair)&&pair.length===2&&pair.every(v=>typeof v==='string'&&v.trim())?pair:[]
+}
+function experimentLink(r){
+ const [role,name]=expLabel(r);
+ if(!role)return info(r,r.exp_id);
+ const idx=details.push(r)-1;
+ return '<div class="exp-title">'+pill(role,'info')+action('detail',idx,name)+'</div><div class="exp-id">'+action('detail',idx,r.exp_id)+'</div>'
+}
+function matches(r){return !term||JSON.stringify([r,expLabel(r)]).toLowerCase().includes(term.trim().toLowerCase())}
 function taskTable(short){
  const weight={blocked:0,in_progress:1,backlog:2,promising:3,done:4,dead_end:5};
  let rows=data.tasks.filter(t=>short||matches(t)&&(!filter||t.status===filter)).sort((a,b)=>((+!!b.conflict)-(+!!a.conflict))||((weight[a.status]??8)-(weight[b.status]??8))||String(a.priority).localeCompare(String(b.priority))||String(a.task_id).localeCompare(String(b.task_id)));
@@ -77,12 +87,14 @@ function risks(r){
 }
 function rankTable(short=false){
  const a=ranking('a'),b=ranking('b'),axis=short?'a':order;
- let rr=data.experiments.filter(r=>short||matches(r)&&(!filter||(filter==='open'?r.lane!=='main':filter==='main'?r.lane==='main':r.verdict===filter)));
+ const selected=r=>!filter||(filter.startsWith('role:')?expLabel(r)[0]===filter.slice(5):
+  filter==='open'?r.lane!=='main':filter==='main'?r.lane==='main':r.verdict===filter);
+ let rr=data.experiments.filter(r=>short||matches(r)&&selected(r));
  rr.sort((x,y)=>{const X=value(x,axis),Y=value(y,axis);return X===null&&Y===null?0:X===null?1:Y===null?-1:(Y-X)*(!short&&asc?-1:1)||String(x.exp_id).localeCompare(String(y.exp_id))});
  const header=(k,label)=>short?label:action('sort',k,label+(order===k?(asc?' ↑':' ↓'):' ↕'),order===k?'sort':'');
  if(short)rr=rr.slice(0,5);
  return table([['A 名次','numeric'],['实验'],[header('a','Track A'),'numeric'],[header('b','Track B'),'numeric'],['B 名次','numeric'],['来源'],...(!short?[[header('worst','B 最差组'),'numeric'],[header('win','胜率'),'numeric'],['父项'],['负责人'],['核查']]:[])],
- rr.map(r=>[a(r),info(r,r.exp_id),'<span class="mainval">'+fmt(value(r,'a'))+'</span>',fmt(value(r,'b')),b(r),lane(r),...(!short?[fmt(value(r,'worst')),pct(value(r,'win')),h(r.parent_exp_id||'—'),h(r.owner),risks(r)]:[])]),'尚无可显示的实验记录。',short?'leaders':'rankings')
+ rr.map(r=>[a(r),experimentLink(r),'<span class="mainval">'+fmt(value(r,'a'))+'</span>',fmt(value(r,'b')),b(r),lane(r),...(!short?[fmt(value(r,'worst')),pct(value(r,'win')),h(r.parent_exp_id||'—'),h(r.owner),risks(r)]:[])]),'尚无可显示的实验记录。',short?'leaders':'rankings')
 }
 function subs(short){
  const r=data.submissions.filter(x=>short||matches(x)&&(!filter||filter==='chosen'&&x.selected_for_final===true||filter==='pending'&&!num(x.public_lb)));
@@ -119,7 +131,7 @@ function stats(){
  const list=[
  ['在研任务',data.tasks.filter(t=>t.status==='in_progress').length+' / '+data.tasks.length,'最高优先级待认领 '+data.tasks.filter(t=>t.status==='backlog'&&t.priority==='P0').length+' 项'],
  ['实验记录',data.experiments.length,'分支记录 '+data.experiments.filter(r=>r.lane!=='main').length+' 项'],
- ['Track A 领先',best?fmt(value(best,'a')):'—',best?best.exp_id+' · '+(best.lane==='main'?'已合并':'分支'):'尚无可比成绩'],
+ ['Track A 领先',best?fmt(value(best,'a')):'—',best?(expLabel(best)[1]||best.exp_id)+' · '+(best.lane==='main'?'已合并':'分支'):'尚无可比成绩'],
  ['团队采用方案',champ?champ.sub_id:'—',champ?'公榜 '+fmt(champ.public_lb):'未指定 · 提交记录 '+data.submissions.length+' 条']];
  return '<section class="stats">'+list.map(([key,x,caption])=>'<div class="stat"><div class="meta">'+h(key)+'</div><div class="value '+(String(x).length>9?'smallvalue':'')+'">'+h(x)+'</div><div class="meta">'+h(caption)+'</div></div>').join('')+'</section>'
 }
@@ -155,8 +167,12 @@ function render(){
  }else if(page==='assets')s=section('数据与模型清单',assets());
  else{
   const [place,opts]=options[page];
+  if(page==='experiments'){
+   const roles=new Set(data.experiments.map(r=>expLabel(r)[0]).filter(Boolean));
+   for(const role of roles)opts['role:'+role]='用途 · '+role;
+  }
   s=section(cfg.labels?.[page]||labels[page],searchBox(place,opts)+'<div id="result">'+results()+'</div>');
-  if(page==='experiments')s+='<p class="caption">数字为全榜名次。点击指标列切换排序，点击编号查看来源和直接对照。缺失、冲突与无效结果保留行，缺少可比成绩的名次留空。</p>';
+  if(page==='experiments')s+='<p class="caption">数字为全榜名次，筛选后仍保留原名次。点击实验查看来源和直接对照。用途标签由团队维护，晋级和最终选件以记录为准。缺失、冲突与无效结果保留行，缺少可比成绩的名次留空。</p>';
   if(page==='knowledge')s+=section('长期结论',data.findings?'<div class="box prose">'+h(data.findings)+'</div>':blank('尚未载入长期结论。'))
  }
  el('main').innerHTML=s;
