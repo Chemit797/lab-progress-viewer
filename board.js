@@ -16,16 +16,7 @@ const phases={opening:'开赛准备',explore:'探索比较',improve:'组合优�
 const status={backlog:'待认领',in_progress:'进行中',blocked:'受阻',dead_end:'已证伪',done:'已完成',promising:'有潜力',active:'有效',superseded:'被替代',keep:'保留观察',promote:'进入融合池',discard:'放弃',promote_champion:'当前采用',keep_for_ensemble:'融合备选',reject_overfit:'退回'};
 const colors={in_progress:'info',blocked:'warn',dead_end:'bad',done:'ok',promising:'ok',promote:'ok',discard:'bad',promote_champion:'ok',keep_for_ensemble:'info',reject_overfit:'bad'};
 const tag=x=>pill(status[x]||x||'未登记',colors[x]||'');
-const demo=()=>({
- schema:1,title:'示例 · 城市出行研究',ref:'demo',phase:'auto',metric_a:'稳定性',metric_b:'跨区域',source:'虚构的数据与团队',
- tasks:[['01','路网特征与天气对齐','林','done'],['02','建立时间外推验证','方','done'],['03','比较不同区域的误差','陈','in_progress'],['04','节假日样本重加权','林','in_progress'],['05','跨城迁移测试','—','backlog']].map(([id,title,owner,state],i)=>({task_id:'T-'+id,title,owner,status:state,priority:i<3?'P0':'P1',lane:state==='in_progress'?'draft':'main',pr:state==='in_progress'?i+1:null})),
- experiments:[['01',0.738,0.703,null,'main'],['02',0.754,0.721,0.72,'main'],['03',0.773,0.699,0.68,'draft'],['04',0.768,0.739,0.76,'pr']].map(([id,a,b,p,lane],i)=>({exp_id:'EXP-'+id,task_id:'T-'+id,parent_exp_id:i?(i===1?'EXP-01':'EXP-02'):'',owner:['林','方','陈','林'][i],cv_track_a_mean:a,cv_track_b:b,paired_win_rate_vs_parent:p,lane,pr:i>1?i+1:null,verdict:i===1?'promote':'keep',git_dirty:false})),
- submissions:[{sub_id:'SUB-01',exp_ids:['EXP-02'],public_lb:0.715,verdict:'promote_champion',lane:'main'}],
- notes:[{id:'N-01',summary:'跨区域留出时，节假日误差增大。',for_agents:'按工作日和节假日分开复查。',evidence:['EXP-02'],status:'active',lane:'main'}],
- events:[{name:'陈提交了分区域评估',when:'草稿 PR'},{name:'林更新了节假日样本权重',when:'待审核'},{name:'方合并了时间切分方案',when:'已合并'}],assets:[{name:'特征模块',files:['calendar','weather']},{name:'模型',files:['baseline','trees']}],
- checks:[{name:'时间外推',detail:'按月份固定切分，保留最新月份。',status:'已登记'},{name:'跨区域评估',detail:'用未参与训练的区域复查。',status:'待复核'}], issues:[],settings:{}
-});
-let data,mode='demo',page='home',term='',filter='',order='a',asc=false,userPhase='auto',details=[],syncing=false,live=null,file=null,cfg={},tabIds=[],lastMark='';
+let data,mode='connect',page='home',term='',filter='',order='a',asc=false,userPhase='auto',details=[],syncing=false,live=null,file=null,cfg={},tabIds=[],lastMark='';
 function link(x,label='核对原件 ↗'){
  if(!x||!/^https:\/\/github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\//.test(x))return '';
  return '<a href="'+h(x)+'" target="_blank" rel="noreferrer noopener">'+h(label)+'</a>'
@@ -169,7 +160,7 @@ function render(){
   if(page==='knowledge')s+=section('长期结论',data.findings?'<div class="box prose">'+h(data.findings)+'</div>':blank('尚未载入长期结论。'))
  }
  el('main').innerHTML=s;
- el('foot').textContent=(data.source||'本机快照')+' · '+(data.ref||'—')+' · '+(data.as_of?stamp(data.as_of):'示例');
+ el('foot').textContent=(data.source||'本机快照')+' · '+(data.ref||'—')+' · '+(data.as_of?stamp(data.as_of):'时间未知');
 }
 function load(d,source){
  if(!d||d.schema!==1||!['tasks','experiments','submissions','notes','checks','events','assets','issues'].every(k=>Array.isArray(d[k])&&d[k].every(x=>x!=null)))throw Error('快照格式不受支持');
@@ -181,9 +172,9 @@ function load(d,source){
   if(tabIds.length===1)tabIds=Object.keys(labels);
   el('heading').textContent=d.title||'研究看板';document.title=el('heading').textContent;
   document.body.dataset.mode=mode;
-  el('origin').textContent=({demo:'示例模式　·　全部记录均为虚构，可载入本机团队快照',file:'本机快照　·　只读',live:'GitHub 同步　·　团队只读视图',offline:'离线快照　·　数据截至生成时'})[mode];
-  el('state').textContent=mode==='demo'?'模拟项目':mode==='offline'?'离线记录':(mode==='live'?'同步 ':'读取 ')+stamp(new Date().toISOString());
-  el('demo').hidden=source==='demo';el('refresh').hidden=['offline','demo'].includes(mode);
+  el('origin').textContent=({file:'本机快照　·　只读',live:'GitHub 同步　·　团队只读视图',offline:'离线快照　·　数据截至生成时'})[mode];
+  el('state').textContent=mode==='offline'?'离线记录':(mode==='live'?'同步 ':'读取 ')+stamp(new Date().toISOString());
+  el('refresh').hidden=mode==='offline';
   if(el('drawer').open)el('drawer').close();
   el('alert').hidden=true;render()
  }catch(e){[data,mode,cfg,tabIds]=prev;throw e}
@@ -211,7 +202,7 @@ async function refresh(force=false){
   load(d,live?'live':'file');lastMark=mark
  }catch(e){
   if(before!==epoch)return;
-  if(live){el('drawer').close();data=null;details=[];el('main').innerHTML=blank('本机同步未连接。请启动团队同步工具，或载入本机快照。');el('tabs').innerHTML='';el('foot').textContent='';el('state').textContent='未同步';el('refresh').hidden=false;el('demo').hidden=false;lastMark=''}
+  if(live){el('drawer').close();data=null;details=[];el('main').innerHTML=blank('本机同步未连接。请启动团队同步工具，或载入本机快照。');el('tabs').innerHTML='';el('foot').textContent='';el('state').textContent='未同步';el('refresh').hidden=false;lastMark=''}
   warn(live?'请确认同步工具仍在运行，并允许浏览器访问本机。也可用本机地址打开。':'读取失败。当前内容未更新，请重新选择有效的 JSON 快照。')
  }finally{syncing=false}
 }
@@ -227,11 +218,10 @@ el('file').onchange=e=>{if(e.target.files[0])readFile(e.target.files[0]);e.targe
 document.addEventListener('dragover',e=>e.preventDefault());
 document.addEventListener('drop',e=>{e.preventDefault();if(e.dataTransfer.files[0])readFile(e.dataTransfer.files[0])});
 el('refresh').onclick=()=>refresh(true);
-el('demo').onclick=()=>{leave();load(demo(),'demo')};
 function theme(dark){document.documentElement.classList.toggle('dark',dark);el('theme').textContent=dark?'浅色':'深色'}
 el('theme').onclick=()=>theme(!document.documentElement.classList.contains('dark'));
 el('hide').onclick=()=>el('drawer').close();
-el('help').onclick=()=>modal('数据来源与使用说明','<h3>打开团队记录</h3><p>使用团队仓库说明中的同步工具启动，或点击「载入快照」选择本机 JSON。可以拖入文件。示例模式的记录均为虚构。</p><h3>更新与权限</h3><p>页面仅向本机同步工具读取记录。连接模式会在页面可见时每分钟检查一次，切回窗口也会检查。支持文件句柄的浏览器可重读同一个文件，其他浏览器需重新选择。离线快照保留生成时内容，请妥善保管。</p><h3>如何读榜</h3><p>已合并、分支和草稿共同排名，标签标明来源。名次与团队实际采用的版本分开记录。阶段预览仅影响这个页面。</p>');
+el('help').onclick=()=>modal('数据来源与使用说明','<h3>打开团队记录</h3><p>使用团队仓库说明中的同步工具启动，或点击「载入快照」选择本机 JSON。可以拖入文件。</p><h3>更新与权限</h3><p>页面仅向本机同步工具读取记录。连接模式会在页面可见时每分钟检查一次，切回窗口也会检查。支持文件句柄的浏览器可重读同一个文件，其他浏览器需重新选择。离线快照保留生成时内容，请妥善保管。</p><h3>如何读榜</h3><p>已合并、分支和草稿共同排名，标签标明来源。名次与团队实际采用的版本分开记录。阶段预览仅影响这个页面。</p>');
 document.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b||!data)return;
  const d=b.dataset;
@@ -252,7 +242,14 @@ if(sid&&/^[a-f0-9]{48}$/.test(sid)&&/^\d{1,5}$/.test(port)&&Number(port)>1023&&N
  history.replaceState(null,'',location.pathname);live={port,sid};
  el('origin').textContent='正在连接本机同步工具…';refresh(true)
 }else if(el('local-payload'))load(JSON.parse(el('local-payload').textContent),'offline');
-else load(demo(),'demo');
+else {
+ document.body.dataset.mode='connect';
+ el('state').textContent='未连接';
+ el('main').innerHTML='<section class="connect"><article class="box"><h2>打开队内看板</h2><p>在比赛仓库中双击下方启动文件。浏览器会自动打开已连接的看板，每分钟同步 GitHub 上的任务和实验。</p><code>board/dashboard/start.cmd</code><p>也可以在仓库根目录运行</p><code>python scripts/research_board.py</code><button type="button" class="btn" id="copy">复制启动命令</button></article><article class="box"><h2>读取本机快照</h2><p>将本机生成的 snapshot.json 拖到这里，或从电脑选择文件。数据只在当前浏览器中读取。</p><button type="button" class="btn" id="open-snapshot">选择快照文件</button><p>已有离线版时可直接打开</p><code>outputs/research-board/index.html</code></article></section>';
+ el('open-snapshot').onclick=()=>el('choose').click();
+ el('copy').onclick=async e=>{const label=e.currentTarget;try{await navigator.clipboard.writeText('python scripts/research_board.py');label.textContent='已复制'}catch{label.textContent='请复制上方命令'}};
+ el('foot').textContent='队内数据保留在本机。此页不会索取 GitHub 令牌。';
+}
 const check=()=>{if(!document.hidden&&(live||file))refresh()};
 setInterval(check,60000);document.addEventListener('visibilitychange',check);
 })();

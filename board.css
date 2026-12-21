@@ -22,7 +22,7 @@ nav button[aria-current],nav button:hover,.btn:hover{background:var(--soft);bord
 nav button[aria-current]{font-weight:600}
 #state,small,footer,.meta,.caption,.sub{color:var(--dim);font-size:13px}
 #state:before{content:"";display:inline-block;background:var(--ok);width:8px;height:8px;border-radius:50%;margin-right:6px}
-body[data-mode="demo"] #state:before,body[data-mode="file"] #state:before{background:var(--warn)}
+body[data-mode="connect"] #state:before,body[data-mode="file"] #state:before{background:var(--warn)}
 section+section,section+.layout,.layout+section{margin-top:24px}
 .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
 .box,.stat,.gridtable,.blank{background:var(--paper);border:1px solid var(--line);border-radius:8px;min-width:0}
@@ -96,3 +96,10 @@ dt{color:var(--dim)}
 @media(max-width:1050px){.layout{grid-template-columns:1fr;gap:18px}header{gap:12px}.stats{gap:10px}.stat{padding:10px}.value{font-size:25px}.smallvalue{font-size:21px}}
 @media(max-width:790px){.stats,.cols{grid-template-columns:1fr 1fr}.shell{margin-top:10px;width:93%}nav button{font-size:13px;padding:6px 11px}header{padding:16px 0}.actions{gap:5px 12px}.bar small{margin-left:0}.stat{border-left-width:4px}.strip{padding:8px 10px}h1{font-size:24px}h2{font-size:20px}th,td{font-size:13px;padding:10px}.bar{gap:6px}.brand{gap:4px 10px}.event{gap:9px}.filters input{max-width:none}}
 @media(max-width:560px){.cols{grid-template-columns:1fr}.strip,.meta,small,.caption,footer{font-size:12px}.box{padding:13px}.stat{padding:10px 12px}.stats{gap:8px}.value{font-size:23px}.smallvalue{font-size:19px}.actions button{padding:4px 0}.filters select{max-width:100%}.dh,#db{padding:14px}.event{padding-left:17px}}
+.connect{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:12px 0 36px}
+.connect .box{padding:clamp(16px,3vw,32px);border-top:3px solid var(--blue)}
+.connect .box+ .box{border-color:var(--ok)}
+.connect p{color:var(--dim);margin:16px 0 10px;max-width:52ch}
+.connect code{display:block;padding:10px 12px;background:var(--alt);border:1px solid var(--line);border-radius:5px;white-space:normal;overflow-wrap:anywhere}
+.connect .btn{margin-top:14px;background:var(--soft);border-color:var(--blue);color:var(--blue)}
+@media(max-width:760px){.connect{grid-template-columns:1fr}}
